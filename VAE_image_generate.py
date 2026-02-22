@@ -7,6 +7,7 @@ from torch.utils.data import DataLoader
 
 from data_collect import PushingDataset
 
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 class ImageVAE(nn.Module):
     def __init__(self, latent_dim=64):
@@ -84,7 +85,6 @@ class ImageVAE(nn.Module):
 
 def train_imgpred_vae(dataset_train, dataset_test):
     print("\nTraining Image Prediction VAE...")
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     dataloader_train = DataLoader(dataset_train, batch_size=8, shuffle=True)
     dataloader_test = DataLoader(dataset_test, batch_size=8, shuffle=False)
@@ -180,6 +180,9 @@ def test_imgpred_vae(dataset, model):
     with torch.no_grad():
         recon, _, _ = model(img_b, action)
 
+    mseloss = F.mse_loss(recon, img_a, reduction="sum")
+    print(f"test mse loss: {mseloss:.3f}")
+
     # Move to CPU for plotting
     img_b = img_b.cpu()
     img_a = img_a.cpu()
@@ -212,10 +215,11 @@ def test_imgpred_vae(dataset, model):
 
     plt.suptitle("VAE Prediction Results: Current -> Target vs Predicted")
     plt.savefig("vae_results.png")
+    plt.show()
     print("Visualization saved to 'vae_results.png'")
     # plt.show() # Uncomment if running locally with a display
 
-if __name__ == "__main__":
+def train():
     directory_tr = "DATA_SAMPLES"
     directory_te = "TEST_DATA_SAMPLES"
     # 2. Load Dataset
@@ -226,4 +230,15 @@ if __name__ == "__main__":
 
     model = train_imgpred_vae(dataset_tr, dataset_te)
 
-    test_imgpred_vae(dataset_te, model)
+def test():
+    directory_te = "TEST_DATA_SAMPLES"
+    dataset_test = PushingDataset(directory_te)
+
+    model = ImageVAE(latent_dim=64).to(device)
+    model.load_state_dict(torch.load("imgpred_vae.pth", map_location=device))
+
+    test_imgpred_vae(dataset_test, model)
+
+if __name__ == "__main__":
+    train()
+    test()

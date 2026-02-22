@@ -7,6 +7,7 @@ from torch.utils.data import DataLoader
 
 from data_collect import PushingDataset
 
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 class PositionMLP(nn.Module):
     def __init__(self):
@@ -32,7 +33,6 @@ class PositionMLP(nn.Module):
 
 def train_pospred_mlp(dataset_train, dataset_test):
     print("\nTraining Position Prediction MLP...")
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     dataloader_train = DataLoader(dataset_train, batch_size=8, shuffle=True)
     dataloader_test = DataLoader(dataset_test, batch_size=8, shuffle=False)
@@ -102,8 +102,7 @@ def train_pospred_mlp(dataset_train, dataset_test):
     plt.savefig(plot_filename)
     print(f"Training plot saved as {plot_filename}")
 
-
-if __name__ == "__main__":
+def train():
     directory_tr = "DATA_SAMPLES"
     directory_te = "TEST_DATA_SAMPLES"
     # 2. Load Dataset
@@ -113,3 +112,32 @@ if __name__ == "__main__":
     print(f"Loaded {len(dataset_tr) + len(dataset_te)} samples.")
 
     train_pospred_mlp(dataset_tr, dataset_te)
+
+def test():
+    directory_te = "TEST_DATA_SAMPLES"
+    dataset_test = PushingDataset(directory_te)
+    dataloader_test = DataLoader(dataset_test, batch_size=8, shuffle=False)
+
+    model = PositionMLP().to(device)
+    model.load_state_dict(torch.load("pospred_mlp.pth", map_location=device))
+    total_test_loss = 0
+    criterion = nn.MSELoss()
+    with torch.no_grad():
+        for batch in dataloader_test:
+            img = batch['img_before'].to(device)
+            action = batch['action'].to(device)
+            target = batch['pos_after'].to(device)
+
+            pred = model(img, action)
+
+            print(f"pred: {pred}, target:{target}")
+            loss = criterion(pred, target)
+            total_test_loss += loss.item()
+
+    avg_test_loss = total_test_loss / len(dataloader_test)
+    print(f"avg test loss (MSE): {avg_test_loss:.5f}")
+
+
+if __name__ == "__main__":
+    train()
+    test()
